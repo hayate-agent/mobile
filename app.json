@@ -1,0 +1,1 @@
+{"expo":{"name":"Hayate","slug":"hayate-mobile","version":"0.1.0","platforms":["ios","android"],"ios":{"bundleIdentifier":"net.hayate.mobile"},"android":{"package":"net.hayate.mobile"},"plugins":[["expo-camera",{"cameraPermission":"Scan your Hayate pairing QR code.","recordAudioAndroid":false,"microphonePermission":false}]]}}
