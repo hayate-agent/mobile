@@ -25,6 +25,41 @@ module.exports = function withIOSScene(config) {
 
   // Linking API`) + `
 
+class HayateWindow: UIWindow, UIDropInteractionDelegate {
+  override var keyCommands: [UIKeyCommand]? {
+    return ["n", "k", "b", ","].map { key in
+      UIKeyCommand(input: key, modifierFlags: .command, action: #selector(handleShortcut(_:)))
+    }
+  }
+
+  @objc private func handleShortcut(_ command: UIKeyCommand) {
+    if let key = command.input { notify(key) }
+  }
+
+  private func notify(_ key: String) {
+    NotificationCenter.default.post(name: Notification.Name("RCTOpenURLNotification"), object: self,
+      userInfo: ["url": "hayate-key://local/" + key])
+  }
+
+  func dropInteraction(_ interaction: UIDropInteraction, canHandle session: UIDropSession) -> Bool {
+    session.canLoadObjects(ofClass: NSString.self) && session.localDragSession == nil
+  }
+
+  func dropInteraction(_ interaction: UIDropInteraction, sessionDidUpdate session: UIDropSession) -> UIDropProposal {
+    UIDropProposal(operation: .copy)
+  }
+
+  func dropInteraction(_ interaction: UIDropInteraction, performDrop session: UIDropSession) {
+    session.loadObjects(ofClass: NSString.self) { [weak self] items in
+      let text = items.compactMap { $0 as? String }.joined(separator: "\\n")
+      guard !text.isEmpty, text.utf8.count <= 64000,
+            let encoded = text.addingPercentEncoding(withAllowedCharacters: .alphanumerics) else { return }
+      self?.notify("drop/" + encoded)
+      UISelectionFeedbackGenerator().selectionChanged()
+    }
+  }
+}
+
 class HayateSceneDelegate: UIResponder, UIWindowSceneDelegate {
   var window: UIWindow?
 
@@ -33,7 +68,8 @@ class HayateSceneDelegate: UIResponder, UIWindowSceneDelegate {
     guard let scene = scene as? UIWindowScene,
           let app = UIApplication.shared.delegate as? AppDelegate,
           let factory = app.reactNativeFactory else { return }
-    let window = UIWindow(windowScene: scene)
+    let window = HayateWindow(windowScene: scene)
+    window.addInteraction(UIDropInteraction(delegate: window))
     self.window = window
     app.window = window
     factory.startReactNative(withModuleName: "main", in: window, launchOptions: app.initialOptions)

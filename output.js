@@ -24,23 +24,23 @@ function Code({value,c,language}) {
     <ScrollView horizontal><Text selectable style={{fontFamily:mono,color:c.text,fontSize:13,lineHeight:20}}>{value}</Text></ScrollView>
   </View>;
 }
-function Blocks({tokens,c,assistant,t,act,expand}) {
+function Blocks({tokens,c,assistant,t,act,expand,docked}) {
   return tokens.map((v,i)=>{
     if(v.type==='space')return null;
     if(v.type==='code'){
-      if(assistant&&v.lang?.trim().toLowerCase()==='openui')return <View key={i} style={{gap:10}}><Pressable onPress={()=>expand(v.text)}><Text style={{color:c.accent,fontWeight:'600',paddingVertical:8}}>▦  Dashboard  ↗</Text></Pressable><Dashboard source={v.text} c={c} t={t} act={act}/></View>;
+      if(assistant&&v.lang?.trim().toLowerCase()==='openui')return <View key={i} style={{gap:10}}><Pressable accessibilityRole="button" style={{minHeight:44,justifyContent:'center'}} onPress={()=>expand(v.text)}><Text style={{color:c.accent,fontWeight:'600'}}>▦  Dashboard  ↗</Text></Pressable>{!docked&&<Dashboard source={v.text} c={c} t={t} act={act}/>}</View>;
       return <Code key={i} c={c} language={v.lang} value={v.text}/>;
     }
     if(v.type==='hr')return <View key={i} style={{height:1,backgroundColor:c.line}}/>;
     if(v.type==='table')return <Grid key={i} c={c} rows={[v.header,...v.rows].map(r=>r.map(cell=><Inline tokens={cell.tokens} c={c}/>))}/>;
-    if(v.type==='blockquote')return <View key={i} style={{borderLeftWidth:3,borderColor:c.accent,paddingLeft:12}}><Blocks tokens={v.tokens} {...{c,assistant,t,act,expand}}/></View>;
-    if(v.type==='list')return <View key={i} style={{gap:6}}>{v.items.map((item,j)=><View key={j} style={{flexDirection:'row',gap:8}}><Text style={{color:c.accent,lineHeight:24}}>{item.task?(item.checked?'☑':'☐'):v.ordered?`${Number(v.start)+j}.`:'•'}</Text><View style={{flex:1}}><Blocks tokens={item.tokens} {...{c,assistant,t,act,expand}}/></View></View>)}</View>;
+    if(v.type==='blockquote')return <View key={i} style={{borderLeftWidth:3,borderColor:c.accent,paddingLeft:12}}><Blocks tokens={v.tokens} {...{c,assistant,t,act,expand,docked}}/></View>;
+    if(v.type==='list')return <View key={i} style={{gap:6}}>{v.items.map((item,j)=><View key={j} style={{flexDirection:'row',gap:8}}><Text style={{color:c.accent,lineHeight:24}}>{item.task?(item.checked?'☑':'☐'):v.ordered?`${Number(v.start)+j}.`:'•'}</Text><View style={{flex:1}}><Blocks tokens={item.tokens} {...{c,assistant,t,act,expand,docked}}/></View></View>)}</View>;
     const heading=v.type==='heading';return <Text key={i} selectable style={{color:c.text,fontSize:heading?Math.max(17,25-v.depth*2):16,fontWeight:heading?'600':'400',lineHeight:heading?30:24}}>{v.tokens?<Inline tokens={v.tokens} c={c}/>:str(v.text??v.raw)}</Text>;
   });
 }
-export const Output=React.memo(function Output({text,c,assistant=false,t,act,expand}){
+export const Output=React.memo(function Output({text,c,assistant=false,t,act,expand,docked}){
   const tokens=useMemo(()=>{try{if(text.length<150000)return marked.lexer(text);}catch{}return [{type:'text',text}];},[text]);
-  return <View style={{gap:9}}><Blocks tokens={tokens} c={c} assistant={assistant} t={t} act={act} expand={expand}/></View>;
+  return <View style={{gap:9}}><Blocks tokens={tokens} c={c} docked={docked} assistant={assistant} t={t} act={act} expand={expand}/></View>;
 });
 export function Activity({chat,records,c,t,control}){
   const usage=chat?.usage,totals=usage?.totals||{};
