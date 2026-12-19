@@ -1,4 +1,12 @@
 node_modules/
+.expo/
+/android/
+/ios/
+*.jks
+*.keystore
+*.p12
+*.apk
+*.aab
 .cache/
 dist/
 *.log

@@ -13,7 +13,8 @@ import {
   KeyboardAvoidingView,
   Platform,
   Pressable,
-  SafeAreaView,
+  DeviceEventEmitter,
+  NativeModules,
   ScrollView,
   StatusBar,
   Text,
@@ -23,6 +24,10 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
+import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+
+let windowFold = {};
+if (Platform.OS === 'android') DeviceEventEmitter.addListener('HayateWindowLayout', value => { windowFold = value; });
 import { registerRootComponent } from 'expo';
 import { fetch } from 'expo/fetch';
 import { randomUUID } from 'expo-crypto';
@@ -198,7 +203,7 @@ function App() {
   if (!prefs) return null;
   return (
     <Preferences.Provider value={{ prefs, save }}>
-      <Home />
+      <SafeAreaProvider><Home /></SafeAreaProvider>
     </Preferences.Provider>
   );
 }
@@ -287,7 +292,7 @@ function Home() {
     <SafeAreaView
       style={[
         flex,
-        { backgroundColor: c.bg, paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight : 0 },
+        { backgroundColor: c.bg },
       ]}
     >
       <StatusBar barStyle={c.bg === dark.bg ? 'light-content' : 'dark-content'} />
@@ -490,10 +495,21 @@ function Chats({ ws, agents, run, busy, expired, signOut, origin }) {
     [records, work] = useState();
   const { prefs, save } = React.useContext(Preferences),
     { width, height } = useWindowDimensions();
-  const wide = width >= 740 && height >= 500,
-    short = height < 500;
+  const insets = useSafeAreaInsets();
+  const [fold, setFold] = useState(windowFold);
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    const sub = DeviceEventEmitter.addListener('HayateWindowLayout', setFold);
+    setFold(windowFold);
+    NativeModules.HayateWindow?.replay();
+    return () => sub.remove();
+  }, []);
+  const book = fold.vertical === true && fold.left-insets.left >= 240 && width-fold.right-insets.right >= 300;
+  const tabletop = fold.vertical === false && fold.top-insets.top >= 190 && height-fold.bottom-insets.bottom >= 136;
+  const wide = book || (!tabletop && width >= 740 && height >= 500), short = height < 500;
   const split = wide && ['work', 'dashboard'].includes(detail);
-  const sidebar = wide && !collapsed && (!split || width >= 1050);
+  const sidebar = book ? !split : wide && !collapsed && (!split || width >= 1050);
+  const seam = book ? fold.right-fold.left : 0;
   const favKey = JSON.stringify(['favorites', origin, agent?.id]);
   const favorites = prefs[favKey] || [];
   const toggleFavorite = (id) => {
@@ -662,7 +678,8 @@ function Chats({ ws, agents, run, busy, expired, signOut, origin }) {
   const titleOfChat = displayTitle(chat?.title || stream?.title, chat?.messages) || agent?.name;
   function toggleNav() {
     Keyboard.dismiss();
-    if (sidebar) collapse(true);
+    if (book) { if (split) close(); else inspect('agents'); }
+    else if (sidebar) collapse(true);
     else if (wide) {
       close();
       collapse(false);
@@ -953,7 +970,7 @@ function Chats({ ws, agents, run, busy, expired, signOut, origin }) {
         </Sheet>
       )}
       {sidebar && (
-        <View style={{ width: width >= 1100 ? 290 : 258, borderRightWidth: 0.5, borderColor: c.line }}>
+        <View style={{ width: book ? fold.left-insets.left : width >= 1100 ? 290 : 258, marginRight: seam, borderRightWidth: 0.5, borderColor: c.line }}>
           {nav(false)}
         </View>
       )}
@@ -1205,8 +1222,11 @@ function Chats({ ws, agents, run, busy, expired, signOut, origin }) {
             />
           ))}
         </ScrollView>
+        {tabletop && <View style={{height:fold.bottom-fold.top}}/>}
         <View
           style={{
+            height:tabletop ? height-fold.bottom-insets.bottom : undefined,
+            justifyContent:tabletop?'center':undefined,
             alignSelf: 'center',
             width: '100%',
             maxWidth: 820,
@@ -1290,7 +1310,8 @@ function Chats({ ws, agents, run, busy, expired, signOut, origin }) {
       {split && (
         <View
           style={{
-            width: Math.min(420, Math.max(300, width * 0.32)),
+            width: book ? width-fold.right-insets.right : Math.min(420, Math.max(300, width * 0.32)),
+            marginLeft: seam,
             borderLeftWidth: 0.5,
             borderColor: c.line,
             backgroundColor: c.bg,

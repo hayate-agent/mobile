@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import Feather from '@expo/vector-icons/Feather';
-import { Modal, SafeAreaView, KeyboardAvoidingView, Platform, AccessibilityInfo } from 'react-native';
+import { Modal, KeyboardAvoidingView, Platform, AccessibilityInfo, Linking } from 'react-native';
+import { nativeBuildVersion, nativeApplicationVersion } from 'expo-application';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { FlatList, ScrollView, View, Text, Pressable, TextInput } from 'react-native';
 import { Dashboard } from './boards';
 import { applyModel } from './controls.mjs';
@@ -130,6 +132,10 @@ export function Panels({
         <Text style={header}>{t('Verbindung', 'Connection')}</Text>
         <Text style={{ color: c.muted }}>{origin}</Text>
         {button(t('Abmelden', 'Sign out'), signOut)}
+        {Platform.OS==='android'&&<>
+          <Text style={header}>Hayate {nativeApplicationVersion} · Build {nativeBuildVersion}</Text>
+          {process.env.EXPO_PUBLIC_ANDROID_RELEASES?.startsWith('https://') && button(t('Android-Updates öffnen','Open Android updates'),()=>run(()=>Linking.openURL(process.env.EXPO_PUBLIC_ANDROID_RELEASES)))}
+        </>}
       </ScrollView>
     );
   return (
